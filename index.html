@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <script>
 /* Archivos opcionales junto a index.html. Edita aquí sus nombres o rutas. */
 const MUSICA='./on_the_nature_of_daylight.mp3';
+const INICIO_MUSICA=24; // Segundos desde el inicio de la canción.
 // Pega el enlace de tu video de YouTube entre las comillas.
 const VIDEO='https://youtube.com/shorts/oe72C8yifiA';
 const nombres=['Luigi','Milena'];
@@ -66,7 +67,10 @@ function unlock(){
   }).then(bytes=>sound.decodeAudioData(bytes)).then(buf=>{
    const source=sound.createBufferSource(),gain=sound.createGain();
    source.buffer=buf;source.loop=true;gain.gain.value=.45;
-   source.connect(gain).connect(sound.destination);source.start();track=source
+   const inicio=buf.duration>INICIO_MUSICA?INICIO_MUSICA:0;
+   if(inicio!==INICIO_MUSICA)console.warn('El audio dura menos de 24 segundos.');
+   source.loopStart=inicio;source.loopEnd=buf.duration;
+   source.connect(gain).connect(sound.destination);source.start(0,inicio);track=source
   }).catch(err=>console.warn('Música no disponible',err))
  }catch(err){console.warn(err)}
 }
