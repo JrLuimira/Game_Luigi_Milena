@@ -7,6 +7,9 @@
 body{margin:0;background:#99d4df;color:#45343b;font:17px/1.35 system-ui;overflow:hidden;overscroll-behavior:none;touch-action:none}
 canvas,video,#fade{position:fixed;inset:0;width:100%;height:100%}
 video{background:black;object-fit:contain;touch-action:auto}
+#youtubeScreen{position:fixed;inset:0;background:#15181e;color:#fff7e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));}
+#youtubeFrame{width:100%;height:min(75vh,56.25vw);min-height:200px;max-height:calc(100dvh - 72px);border:0;background:#000}
+#youtubeOpen{color:#fff7e6;font-size:14px;padding:8px 14px;text-align:center;touch-action:manipulation}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 #pad{position:fixed;width:clamp(100px,31vmin,148px);aspect-ratio:1;left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));border-radius:50%;background:#17475b55;border:2px solid #fff9;box-shadow:0 3px 14px #1234;touch-action:none}
@@ -29,12 +32,17 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <section id="dialog" hidden aria-live="polite"><strong id="speaker"></strong><button id="next"></button><div id="choices"></div></section>
 <div id="fade"></div>
 <video playsinline controls preload="none" hidden></video>
+<section id="youtubeScreen" hidden>
+<iframe id="youtubeFrame" title="Video final de Luigi y Milena" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<a id="youtubeOpen" target="_blank" rel="noopener">Abrir en YouTube</a>
+</section>
 <button id="play" hidden aria-label="Reproducir video">▶</button>
 <button id="again" hidden aria-label="Volver al inicio">↻</button>
 <script>
 /* Archivos opcionales junto a index.html. Edita aquí sus nombres o rutas. */
 const MUSICA='./on_the_nature_of_daylight.mp3';
-const VIDEO='./video_final.mp4';
+// Pega el enlace de tu video de YouTube entre las comillas.
+const VIDEO='https://youtube.com/shorts/oe72C8yifiA';
 const nombres=['Luigi','Milena'];
 const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d'),
 pad=$('#pad'),dialog=$('#dialog'),speaker=$('#speaker'),next=$('#next'),choices=$('#choices'),
@@ -136,7 +144,7 @@ function advance(){
  if(page<0||page===1||page>=7)return;
  page++;show();
  if(page===7){
- if(VIDEO){video.src=VIDEO;video.load()}
+ if(isLocalVideo()){video.src=VIDEO;video.load()}
  setTimeout(finish,4000)
  }
 }
@@ -148,7 +156,30 @@ function startVideo(){
  if(e.name==='NotAllowedError')play.hidden=false;else fallback()
  })
 }
-function finish(){if(!VIDEO||video.error)fallback();else startVideo()}
+function youtubeId(value){
+ try{
+  const url=new URL(value),host=url.hostname.toLowerCase();
+  if(url.protocol!=='https:'&&url.protocol!=='http:')return null;
+  let id=null;
+  if(host==='youtu.be'||host==='www.youtu.be')id=url.pathname.split('/')[1];
+  else if(['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(host)){
+   id=url.searchParams.get('v');
+   if(!id&&/^\/(embed|shorts|live)\//.test(url.pathname))id=url.pathname.split('/')[2]
+  }
+  return /^[\w-]{11}$/.test(id||'')?id:null
+ }catch{return null}
+}
+function isLocalVideo(){return !youtubeId(VIDEO)&&/\.mp4(?:[?#].*)?$/i.test(VIDEO)}
+function finish(){
+ const id=youtubeId(VIDEO);
+ if(id){
+  $('#youtubeOpen').href='https://www.youtube.com/watch?v='+id;
+  $('#youtubeFrame').src='https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&controls=1';
+  $('#youtubeScreen').hidden=false;
+  again.hidden=false;
+ }else if(isLocalVideo()&&!video.error)startVideo();
+ else fallback()
+}
 play.onclick=startVideo;again.onclick=()=>location.reload();
 video.onended=()=>again.hidden=false;
 video.onerror=()=>{if(page===7&&age>=4)fallback()};
@@ -170,7 +201,7 @@ function cinema(t){
 function loop(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;age+=dt;
  if(page===-1)move(dt);
- if(page<0)walk(now/1000);else if(video.hidden)cinema(now/1000);
+ if(page<0)walk(now/1000);else if(video.hidden&&$('#youtubeScreen').hidden)cinema(now/1000);
  requestAnimationFrame(loop)
 }
 Promise.all(Object.entries(src).map(([k,url])=>{let im=imgs[k]=new Image();im.src=url;return im.decode()})).then(()=>requestAnimationFrame(loop));
